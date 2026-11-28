@@ -1,11 +1,13 @@
 """Phi mind.
 
-answer() ranks by tokens, then by a map grown from the taught facts.
+answer() ranks by tokens, then grown aliases. If still empty, returns the
+closest fact marked as no overlap so silence is explainable.
 """
 from __future__ import annotations
 
 from .phi_teacher import PhiTeacher
 from .expand import expand_query, grow
+from .twolayer import hbits, overlap
 
 STOP = {"a", "an", "the", "is", "of", "for", "and", "to", "with", "what", "does", "how", "keeps", "under"}
 
@@ -18,10 +20,8 @@ class PhiMind:
     def __init__(self) -> None:
         self.teacher = PhiTeacher()
         self._grown: dict = {}
-        self._facts: list[tuple[str, str]] = []
 
     def teach_facts(self, facts: list[tuple[str, str]]) -> dict:
-        self._facts = list(facts)
         self._grown = grow(facts)
         for label, text in facts:
             self.teacher.offer(label, text)
@@ -41,6 +41,18 @@ class PhiMind:
         ranked.sort(reverse=True)
         return ranked[0][1]
 
+    def _nearest(self, query: str) -> str:
+        qc = hbits(query)
+        best_lab, best_o = None, -1
+        for lab, uc in self.teacher.store.uniform.items():
+            if "|" in lab:
+                continue
+            o = overlap(qc, uc)
+            if o > best_o:
+                best_lab, best_o = lab, o
+        text = self.teacher.texts.get(best_lab, "") if best_lab else ""
+        return f"[no overlap] nearest: {text}" if text else "[no overlap]"
+
     def answer(self, query: str) -> str:
         lex = self._lexical(query)
         if lex:
@@ -50,4 +62,4 @@ class PhiMind:
             lex = self._lexical(expanded)
             if lex:
                 return lex
-        return ""
+        return self._nearest(query)
