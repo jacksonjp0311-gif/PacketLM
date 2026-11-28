@@ -1,8 +1,9 @@
-"""Small expansion map.
+"""Expansion map.
 
-Maps paraphrase tokens onto terms that appear in stored facts.
-Explicit. Not learned. Used only when lexical rank is empty.
+Static map plus a grow() that aliases each fact label to its distinctive tokens.
+Used only when lexical rank is empty.
 """
+from __future__ import annotations
 
 EXPAND = {
     "heat": ["thermal", "homeostasis"],
@@ -19,11 +20,32 @@ EXPAND = {
     "routing": ["thalamus", "cortex"],
 }
 
+STOP = {"a", "an", "the", "is", "of", "for", "and", "to", "with", "local", "first"}
 
-def expand_query(query: str) -> str:
-    extra = []
+
+def grow(facts: list[tuple[str, str]]) -> dict[str, list[str]]:
+    """Alias rare tokens in each fact back to that fact's distinctive words."""
+    grown = {k: list(v) for k, v in EXPAND.items()}
+    for label, text in facts:
+        toks = [t.lower().strip(".,") for t in text.split() if t.lower() not in STOP and len(t) > 3]
+        # label itself expands to its own text tokens
+        grown.setdefault(label.lower(), [])
+        for t in toks[:4]:
+            if t not in grown[label.lower()]:
+                grown[label.lower()].append(t)
+        # each distinctive token expands to the label
+        for t in toks[:3]:
+            grown.setdefault(t, [])
+            if label.lower() not in grown[t]:
+                grown[t].append(label.lower())
+    return grown
+
+
+def expand_query(query: str, extra: dict | None = None) -> str:
+    table = extra or EXPAND
+    out = []
     for tok in query.lower().split():
-        extra.extend(EXPAND.get(tok.strip(".,?"), []))
-    if not extra:
+        out.extend(table.get(tok.strip(".,?"), []))
+    if not out:
         return query
-    return query + " " + " ".join(extra)
+    return query + " " + " ".join(out)
