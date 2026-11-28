@@ -1,0 +1,41 @@
+{
+  "gate": "G1-reattach-fixed",
+  "date": "2026-11-28",
+  "instrument": {
+    "repo": "jacksonjp0311-gif/learning-amortization",
+    "tag": "instrument-v1",
+    "commit": "70297af"
+  },
+  "branch": "g1-reattach-fixed",
+  "pre_registration": "docs/G1_REATTACH_FIXED.md (committed before measurement)",
+  "curriculum": "32 unrelated facts, full-cost contrast, 7 seeds (101-707)",
+  "continual_arm": "Greater port: bounded active set + reuse write-back + relevance discount on intake",
+  "reference_arm": "Fair empty-start: full acquisition per new fact, full-scan retrieval, no discount, no reuse skip (fixed from flat-64 undercharge)",
+  "ops_result": {
+    "A_mean": 0.43,
+    "ci_low": 0.42,
+    "ci_high": 0.43,
+    "seeds_positive": 7,
+    "continual_ops": 19900,
+    "reference_ops": 34860,
+    "decision": "PASS"
+  },
+  "cpu_result": {
+    "A_mean": 0.125,
+    "ci_low": 0.112,
+    "ci_high": 0.138,
+    "seeds_positive": 7,
+    "continual_ms": 5.7,
+    "reference_ms": 6.6,
+    "decision": "PASS"
+  },
+  "isolation_arms": {
+    "bounded_only": 0.98,
+    "reuse_only": 0.07,
+    "discount_only": 0.43,
+    "all_three": 0.43
+  },
+  "failure_diagnosed": "G1-reattach initial run A=-3.79 was reference-arm undercharge (flat 64 ops/task), not substrate failure. Original G1 (A=-2.02) retained as the unfixed contrast.",
+  "boundaries": ["not open-ended novelty", "not learning-to-learn", "independent reimplementation pending", "CPU on this harness only"],
+  "next": ["independent reimplementation of ported substrate", "open-ended zero-overlap novelty under relevance rule", "merge to main after independent check"]
+}
