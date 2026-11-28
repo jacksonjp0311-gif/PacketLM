@@ -1,8 +1,7 @@
 """Phi mind.
 
 Teaches a phi-like spiral, runs two-layer inference, writes derived
-answers back. Open ask surfaces the best composition without a planted latent.
-Hop uses the first surface as the seed of the next ask.
+answers back. Chain keeps hopping until the surface stops advancing.
 """
 from __future__ import annotations
 
@@ -52,7 +51,6 @@ class PhiMind:
         if hit and best_lab:
             label = f"derived_{self.derived}"
             store.acquire(label, f"{query} => {best_lab}")
-            # bind derived with the surfaced packet so the next hop can use it
             if best_lab in store.uniform:
                 store.uniform[label] = uniform_bind(store.uniform[best_lab], qc)
             self.derived += 1
@@ -66,11 +64,22 @@ class PhiMind:
             "derived": self.derived,
         }
 
-    def hop(self, query: str) -> dict:
-        """Ask, then ask again using the surfaced label as the next query."""
-        first = self.ask(query)
-        if not first.get("surfaced"):
-            return {"first": first, "second": None, "advanced": False}
-        second = self.ask(str(first["surfaced"]))
-        advanced = second.get("surfaced") not in (None, first.get("surfaced"))
-        return {"first": first, "second": second, "advanced": advanced}
+    def chain(self, query: str, max_hops: int = 4) -> dict:
+        """Keep asking with the last surface until it stops advancing."""
+        path = []
+        q = query
+        seen = set()
+        for _ in range(max_hops):
+            step = self.ask(q)
+            surf = step.get("surfaced")
+            path.append(surf)
+            if not surf or surf in seen:
+                break
+            seen.add(surf)
+            q = str(surf)
+        return {
+            "path": path,
+            "length": len([p for p in path if p]),
+            "unique": len(seen),
+            "derived": self.derived,
+        }
