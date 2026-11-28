@@ -1,7 +1,7 @@
 """Phi mind.
 
 Teaches a phi-like spiral, runs two-layer inference, writes derived
-answers back. Chain keeps hopping until the surface stops advancing.
+answers back. Chain can prefer unseen surfaces so the walk continues.
 """
 from __future__ import annotations
 
@@ -34,17 +34,23 @@ class PhiMind:
             prev = nxt or prev
         return self.teacher.status()
 
-    def ask(self, query: str, latent: str | None = None) -> dict:
+    def _best(self, query: str, avoid: set[str] | None = None) -> tuple[str | None, int, int]:
         store = self.teacher.store
         qc = hbits(query)
+        avoid = avoid or set()
         best_lab, best_o = None, 0
         for lab, uc in store.uniform.items():
+            if lab in avoid:
+                continue
             o = overlap(qc, uc)
             if o > best_o:
                 best_lab, best_o = lab, o
-        sparse_top = 0
-        if store.active:
-            sparse_top = max(overlap(qc, sc) for _, sc in store.active)
+        sparse_top = max((overlap(qc, sc) for _, sc in store.active), default=0)
+        return best_lab, best_o, sparse_top
+
+    def ask(self, query: str, latent: str | None = None, avoid: set[str] | None = None) -> dict:
+        store = self.teacher.store
+        best_lab, best_o, sparse_top = self._best(query, avoid)
         open_hit = best_lab is not None and best_o >= max(4, int(sparse_top * 1.25))
         closed_hit = store.infer(query, latent) if latent else False
         hit = closed_hit or open_hit
@@ -52,34 +58,27 @@ class PhiMind:
             label = f"derived_{self.derived}"
             store.acquire(label, f"{query} => {best_lab}")
             if best_lab in store.uniform:
-                store.uniform[label] = uniform_bind(store.uniform[best_lab], qc)
+                store.uniform[label] = uniform_bind(store.uniform[best_lab], hbits(query))
             self.derived += 1
             self.memory.append({"q": query, "surfaced": best_lab, "score": best_o})
         return {
             "open_hit": open_hit,
-            "closed_hit": closed_hit,
             "surfaced": best_lab,
             "score": best_o,
             "sparse_top": sparse_top,
             "derived": self.derived,
         }
 
-    def chain(self, query: str, max_hops: int = 4) -> dict:
-        """Keep asking with the last surface until it stops advancing."""
+    def chain(self, query: str, max_hops: int = 6, prefer_unseen: bool = True) -> dict:
         path = []
         q = query
-        seen = set()
+        seen: set[str] = set()
         for _ in range(max_hops):
-            step = self.ask(q)
+            step = self.ask(q, avoid=seen if prefer_unseen else None)
             surf = step.get("surfaced")
             path.append(surf)
             if not surf or surf in seen:
                 break
             seen.add(surf)
             q = str(surf)
-        return {
-            "path": path,
-            "length": len([p for p in path if p]),
-            "unique": len(seen),
-            "derived": self.derived,
-        }
+        return {"path": path, "unique": len(seen), "derived": self.derived}
