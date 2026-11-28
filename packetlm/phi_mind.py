@@ -1,7 +1,7 @@
 """Phi mind.
 
-Teaches a phi-like spiral, runs two-layer inference, writes derived
-answers back. Chain can prefer unseen surfaces so the walk continues.
+Chain can prefer unseen surfaces. chain_peak stops when overlap with the
+original query stops improving.
 """
 from __future__ import annotations
 
@@ -52,27 +52,17 @@ class PhiMind:
         store = self.teacher.store
         best_lab, best_o, sparse_top = self._best(query, avoid)
         open_hit = best_lab is not None and best_o >= max(4, int(sparse_top * 1.25))
-        closed_hit = store.infer(query, latent) if latent else False
-        hit = closed_hit or open_hit
-        if hit and best_lab:
+        if open_hit and best_lab:
             label = f"derived_{self.derived}"
             store.acquire(label, f"{query} => {best_lab}")
             if best_lab in store.uniform:
                 store.uniform[label] = uniform_bind(store.uniform[best_lab], hbits(query))
             self.derived += 1
             self.memory.append({"q": query, "surfaced": best_lab, "score": best_o})
-        return {
-            "open_hit": open_hit,
-            "surfaced": best_lab,
-            "score": best_o,
-            "sparse_top": sparse_top,
-            "derived": self.derived,
-        }
+        return {"surfaced": best_lab, "score": best_o, "derived": self.derived}
 
     def chain(self, query: str, max_hops: int = 6, prefer_unseen: bool = True) -> dict:
-        path = []
-        q = query
-        seen: set[str] = set()
+        path, q, seen = [], query, set()
         for _ in range(max_hops):
             step = self.ask(q, avoid=seen if prefer_unseen else None)
             surf = step.get("surfaced")
@@ -81,4 +71,25 @@ class PhiMind:
                 break
             seen.add(surf)
             q = str(surf)
-        return {"path": path, "unique": len(seen), "derived": self.derived}
+        return {"path": path, "unique": len(seen)}
+
+    def chain_peak(self, query: str, max_hops: int = 6) -> dict:
+        """Stop when a new surface no longer improves overlap with the original query."""
+        qc = hbits(query)
+        path, q, seen = [], query, set()
+        best = 0
+        for _ in range(max_hops):
+            step = self.ask(q, avoid=seen)
+            surf = step.get("surfaced")
+            if not surf:
+                break
+            score = overlap(hbits(str(surf)), qc)
+            path.append({"surface": surf, "complete": score})
+            if score < best:
+                break
+            best = score
+            if surf in seen:
+                break
+            seen.add(surf)
+            q = str(surf)
+        return {"path": path, "best": best, "steps": len(path)}
