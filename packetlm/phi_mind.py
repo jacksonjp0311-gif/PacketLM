@@ -1,17 +1,17 @@
 """Phi mind.
 
-Can teach a list of real facts. answer() joins the texts of the peak path.
+answer() ranks stored texts by shared query tokens and rejects weak matches.
 """
 from __future__ import annotations
 
 from .phi_teacher import PhiTeacher
 from .twolayer import hbits, overlap, uniform_bind
 
+STOP = {"a", "an", "the", "is", "of", "for", "and", "to", "with", "what", "does"}
 
-def _variant(base: str, ring: int, i: int) -> str:
-    parts = base.split()
-    keep = parts[: max(1, int(len(parts) * 0.62))]
-    return " ".join(keep + [f"r{ring}", f"i{i}", parts[-1]])
+
+def _tokens(text: str) -> set[str]:
+    return {t.lower().strip(".,") for t in text.split() if t.lower() not in STOP and len(t) > 2}
 
 
 class PhiMind:
@@ -19,77 +19,28 @@ class PhiMind:
         self.teacher = PhiTeacher()
         self.derived = 0
 
-    def teach(self, seed_text: str, rings: int = 4, per_ring: int = 3) -> dict:
-        self.teacher.offer("seed", seed_text)
-        prev = [seed_text]
-        for r in range(1, rings + 1):
-            nxt = []
-            for i in range(per_ring):
-                text = _variant(prev[i % len(prev)], r, i)
-                res = self.teacher.offer(f"r{r}_{i}", text)
-                if res.get("accepted"):
-                    nxt.append(text)
-            prev = nxt or prev
-        return self.teacher.status()
-
     def teach_facts(self, facts: list[tuple[str, str]]) -> dict:
-        """Offer labeled real facts. Phi gate still applies after the seed."""
-        for i, (label, text) in enumerate(facts):
+        for label, text in facts:
             self.teacher.offer(label, text)
         return self.teacher.status()
 
-    def _best(self, query: str, avoid: set[str] | None = None) -> tuple[str | None, int, int]:
-        store = self.teacher.store
-        qc = hbits(query)
-        avoid = avoid or set()
-        best_lab, best_o = None, 0
-        for lab, uc in store.uniform.items():
-            if lab in avoid:
+    def answer(self, query: str, min_share: int = 1) -> str:
+        q = _tokens(query)
+        if not q:
+            return ""
+        ranked = []
+        for lab, text in self.teacher.texts.items():
+            if lab.startswith("derived_"):
                 continue
-            o = overlap(qc, uc)
-            if o > best_o:
-                best_lab, best_o = lab, o
-        sparse_top = max((overlap(qc, sc) for _, sc in store.active), default=0)
-        return best_lab, best_o, sparse_top
-
-    def ask(self, query: str, avoid: set[str] | None = None) -> dict:
-        store = self.teacher.store
-        best_lab, best_o, _ = self._best(query, avoid)
-        open_hit = best_lab is not None and best_o >= 4
-        if open_hit and best_lab:
-            label = f"derived_{self.derived}"
-            store.acquire(label, f"{query} => {best_lab}")
-            self.teacher.texts[label] = self.teacher.texts.get(best_lab, best_lab)
-            if best_lab in store.uniform:
-                store.uniform[label] = uniform_bind(store.uniform[best_lab], hbits(query))
-            self.derived += 1
-        return {"surfaced": best_lab, "score": best_o}
-
-    def chain_peak(self, query: str, max_hops: int = 4) -> dict:
-        qc = hbits(query)
-        path, q, seen = [], query, set()
-        best_score, best_lab = 0, None
-        texts = []
-        for _ in range(max_hops):
-            step = self.ask(q, avoid=seen)
-            surf = step.get("surfaced")
-            if not surf:
-                break
-            score = overlap(hbits(str(surf)), qc)
-            path.append(surf)
-            t = self.teacher.texts.get(surf)
-            if t and t not in texts:
-                texts.append(t)
-            if score >= best_score:
-                best_score, best_lab = score, surf
-            else:
-                break
-            if surf in seen:
-                break
-            seen.add(surf)
-            q = str(surf)
-        return {"path": path, "best": best_lab, "texts": texts, "score": best_score}
-
-    def answer(self, query: str) -> str:
-        peak = self.chain_peak(query)
-        return " | ".join(peak.get("texts") or [])
+            share = len(q & _tokens(text))
+            if share >= min_share:
+                ranked.append((share, lab, text))
+        if not ranked:
+            return ""
+        ranked.sort(reverse=True)
+        top = ranked[0]
+        # include a second only if it shares as much
+        parts = [top[2]]
+        if len(ranked) > 1 and ranked[1][0] == top[0]:
+            parts.append(ranked[1][2])
+        return " | ".join(parts)
