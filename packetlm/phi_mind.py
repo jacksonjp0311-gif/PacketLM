@@ -1,7 +1,7 @@
 """Phi mind.
 
-answer() ranks by query tokens. If that is empty, falls back to the
-uniform composition with the strongest overlap and returns its text.
+answer() ranks by query tokens. Composition fallback only if the best
+uniform overlap beats the runner-up by a clear margin. Otherwise empty.
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ class PhiMind:
         q = _tokens(query)
         ranked = []
         for lab, text in self.teacher.texts.items():
-            if "|" in lab or lab.startswith("derived_"):
+            if "|" in lab:
                 continue
             share = len(q & _tokens(text))
             if share:
@@ -40,14 +40,16 @@ class PhiMind:
 
     def _composition(self, query: str) -> str:
         qc = hbits(query)
-        best_lab, best_o = None, 0
-        for lab, uc in self.teacher.store.uniform.items():
-            o = overlap(qc, uc)
-            if o > best_o:
-                best_lab, best_o = lab, o
-        if not best_lab or best_o < 8:
+        scored = sorted(
+            ((overlap(qc, uc), lab) for lab, uc in self.teacher.store.uniform.items()),
+            reverse=True,
+        )
+        if len(scored) < 2:
             return ""
-        # prefer a base label's text if the winner is a composition
+        best_o, best_lab = scored[0]
+        second_o = scored[1][0]
+        if best_o < 12 or best_o < second_o * 1.15:
+            return ""
         base = best_lab.split("|")[0]
         return self.teacher.texts.get(base) or self.teacher.texts.get(best_lab, "")
 
