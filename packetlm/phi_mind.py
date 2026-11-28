@@ -1,13 +1,11 @@
 """Phi mind.
 
-answer() ranks by query tokens. If empty, expands the query through a
-small explicit map and ranks again. Composition fallback only on a clear win.
+answer() ranks by tokens, then by a map grown from the taught facts.
 """
 from __future__ import annotations
 
 from .phi_teacher import PhiTeacher
-from .twolayer import hbits, overlap
-from .expand import expand_query
+from .expand import expand_query, grow
 
 STOP = {"a", "an", "the", "is", "of", "for", "and", "to", "with", "what", "does", "how", "keeps", "under"}
 
@@ -19,8 +17,12 @@ def _tokens(text: str) -> set[str]:
 class PhiMind:
     def __init__(self) -> None:
         self.teacher = PhiTeacher()
+        self._grown: dict = {}
+        self._facts: list[tuple[str, str]] = []
 
     def teach_facts(self, facts: list[tuple[str, str]]) -> dict:
+        self._facts = list(facts)
+        self._grown = grow(facts)
         for label, text in facts:
             self.teacher.offer(label, text)
         return self.teacher.status()
@@ -43,7 +45,7 @@ class PhiMind:
         lex = self._lexical(query)
         if lex:
             return lex
-        expanded = expand_query(query)
+        expanded = expand_query(query, self._grown)
         if expanded != query:
             lex = self._lexical(expanded)
             if lex:
