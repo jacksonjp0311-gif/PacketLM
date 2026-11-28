@@ -2,11 +2,12 @@
 
 Teaches a phi-like spiral, runs two-layer inference, writes derived
 answers back. Open ask surfaces the best composition without a planted latent.
+Hop uses the first surface as the seed of the next ask.
 """
 from __future__ import annotations
 
 from .phi_teacher import PhiTeacher
-from .twolayer import hbits, overlap
+from .twolayer import hbits, overlap, uniform_bind
 
 
 def _variant(base: str, ring: int, i: int) -> str:
@@ -45,16 +46,15 @@ class PhiMind:
         sparse_top = 0
         if store.active:
             sparse_top = max(overlap(qc, sc) for _, sc in store.active)
-        # open path: composition must clear sparse noise by 1.25x
         open_hit = best_lab is not None and best_o >= max(4, int(sparse_top * 1.25))
-        closed_hit = False
-        if latent:
-            closed_hit = store.infer(query, latent)
+        closed_hit = store.infer(query, latent) if latent else False
         hit = closed_hit or open_hit
         if hit and best_lab:
             label = f"derived_{self.derived}"
-            text = f"{query} => {best_lab}"
-            store.acquire(label, text)
+            store.acquire(label, f"{query} => {best_lab}")
+            # bind derived with the surfaced packet so the next hop can use it
+            if best_lab in store.uniform:
+                store.uniform[label] = uniform_bind(store.uniform[best_lab], qc)
             self.derived += 1
             self.memory.append({"q": query, "surfaced": best_lab, "score": best_o})
         return {
@@ -66,8 +66,11 @@ class PhiMind:
             "derived": self.derived,
         }
 
-    def second_ask_gain(self, query: str) -> dict:
-        """Ask twice. Second should see the derived packet."""
+    def hop(self, query: str) -> dict:
+        """Ask, then ask again using the surfaced label as the next query."""
         first = self.ask(query)
-        second = self.ask(query)
-        return {"first": first, "second": second, "grew": second["derived"] > first["derived"] or second["score"] >= first["score"]}
+        if not first.get("surfaced"):
+            return {"first": first, "second": None, "advanced": False}
+        second = self.ask(str(first["surfaced"]))
+        advanced = second.get("surfaced") not in (None, first.get("surfaced"))
+        return {"first": first, "second": second, "advanced": advanced}
