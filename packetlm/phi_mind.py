@@ -1,7 +1,7 @@
 """Phi mind.
 
-answer() ranks by tokens, then grown aliases. If still empty, returns the
-closest fact marked as no overlap so silence is explainable.
+answer() ranks by tokens, then grown aliases, then the uniform layer.
+Uniform must beat sparse noise. Otherwise nearest is marked no overlap.
 """
 from __future__ import annotations
 
@@ -41,6 +41,22 @@ class PhiMind:
         ranked.sort(reverse=True)
         return ranked[0][1]
 
+    def _uniform(self, query: str) -> str:
+        """Two-layer path: uniform must clear sparse noise."""
+        store = self.teacher.store
+        qc = hbits(query)
+        best_lab, best_o = None, 0
+        for lab, uc in store.uniform.items():
+            if "|" in lab:
+                continue
+            o = overlap(qc, uc)
+            if o > best_o:
+                best_lab, best_o = lab, o
+        sparse_top = max((overlap(qc, sc) for _, sc in store.active), default=0)
+        if best_lab and best_o >= max(8, int(sparse_top * 1.15)):
+            return self.teacher.texts.get(best_lab, "")
+        return ""
+
     def _nearest(self, query: str) -> str:
         qc = hbits(query)
         best_lab, best_o = None, -1
@@ -62,4 +78,7 @@ class PhiMind:
             lex = self._lexical(expanded)
             if lex:
                 return lex
+        uni = self._uniform(query)
+        if uni:
+            return uni
         return self._nearest(query)
