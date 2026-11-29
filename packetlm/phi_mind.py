@@ -1,7 +1,8 @@
 """Phi mind.
 
-answer() ranks by tokens, then grown aliases, then the uniform layer.
-Uniform returns only on a clear margin over the runner-up. Else no overlap.
+Lexical and aliases decide whether anything is known.
+Uniform layer only re-ranks among texts that already share a token.
+Zero lexical overlap is always [no overlap]. Geometry does not invent a hit.
 """
 from __future__ import annotations
 
@@ -27,7 +28,7 @@ class PhiMind:
             self.teacher.offer(label, text)
         return self.teacher.status()
 
-    def _lexical(self, query: str) -> str:
+    def _candidates(self, query: str) -> list[tuple[int, str, str]]:
         q = _tokens(query)
         ranked = []
         for lab, text in self.teacher.texts.items():
@@ -35,29 +36,20 @@ class PhiMind:
                 continue
             share = len(q & _tokens(text))
             if share:
-                ranked.append((share, text))
-        if not ranked:
-            return ""
-        ranked.sort(reverse=True)
-        return ranked[0][1]
+                ranked.append((share, lab, text))
+        return ranked
 
-    def _uniform(self, query: str) -> str:
-        store = self.teacher.store
+    def _rerank(self, query: str, cands: list[tuple[int, str, str]]) -> str:
+        if not cands:
+            return ""
         qc = hbits(query)
-        scored = sorted(
-            ((overlap(qc, uc), lab) for lab, uc in store.uniform.items() if "|" not in lab),
-            reverse=True,
-        )
-        if len(scored) < 2:
-            return ""
-        best_o, best_lab = scored[0]
-        second_o = scored[1][0]
-        sparse_top = max((overlap(qc, sc) for _, sc in store.active), default=0)
-        if best_o < max(12, int(sparse_top * 1.2)):
-            return ""
-        if best_o < second_o * 1.15:
-            return ""
-        return self.teacher.texts.get(best_lab, "")
+        scored = []
+        for share, lab, text in cands:
+            uc = self.teacher.store.uniform.get(lab)
+            geo = overlap(qc, uc) if uc is not None else 0
+            scored.append((share, geo, text))
+        scored.sort(reverse=True)
+        return scored[0][2]
 
     def _nearest(self, query: str) -> str:
         qc = hbits(query)
@@ -72,15 +64,11 @@ class PhiMind:
         return f"[no overlap] nearest: {text}" if text else "[no overlap]"
 
     def answer(self, query: str) -> str:
-        lex = self._lexical(query)
-        if lex:
-            return lex
-        expanded = expand_query(query, self._grown)
-        if expanded != query:
-            lex = self._lexical(expanded)
-            if lex:
-                return lex
-        uni = self._uniform(query)
-        if uni:
-            return uni
-        return self._nearest(query)
+        cands = self._candidates(query)
+        if not cands:
+            expanded = expand_query(query, self._grown)
+            if expanded != query:
+                cands = self._candidates(expanded)
+        if not cands:
+            return self._nearest(query)
+        return self._rerank(query, cands)
