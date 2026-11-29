@@ -6,71 +6,53 @@ It is not a transformer. It is not a general mind. It answers from what it was t
 
 ## What it does
 
-- **Stores** facts as sparse codes with a seed-invariant overlap floor (deterministic acceptance — same facts, same store).
-- **Binds** pairs into uniform compositions that preserve relational structure.
-- **Answers** by shared words, then by aliases grown from taught facts, then by domain-scoped distinctiveness ranking.
-- **Scopes** competition with human-provided domains and subdomains so cross-talk dies before ranking fires.
-- **Refuses** honestly — names the nearest fact and marks `[no overlap]` instead of guessing.
-- **Cites** — every federation-sourced answer carries the source path you can open.
-- **Evokes** — search-before-build: query the mind, pin the evidence, only then do new work.
+- **Stores** facts as sparse codes with a seed-invariant overlap floor.
+- **Binds** pairs into uniform compositions.
+- **Answers** by shared words, then aliases grown from taught facts.
+- **Refuses** honestly — `[no overlap]` plus the nearest fact.
+- **Cites** — federation answers carry the source path.
+- **Evokes** — search the federation first, pin evidence, then build.
 
-## Federation feed
+## Federation as food
 
-ATLAS Federation (`jacksonjp0311-gif/ATLAS-FEDERATION`) is the knowledge source — 24 scientific domains, ~640 structured claims ingested across Bioelectric, Compiler Design, Signal, Neural Architectures, OS Internals, Cryptographic Protocols, Distributed Systems, Network Stacks, Database Optimization, Software Design Patterns, Manufacturing, Mathematics Physics, Computer Vision, Control, Causal, Energy, Chemistry, Measurement, Language, and Cymatics.
+ATLAS Federation is what the mind is fed, not what the mind is.
 
-Claims carry text, assumptions, limitations, evidence gaps, uncertainty, and provenance. The engine points at claims, not just files.
+Live on main:
 
-**Cross-domain digestion test:** Bioelectric claims surfaced on Signal queries with no shared vocabulary — membrane-potential structure mapped onto signal-boundary questions. 7 of 20 cross-domain pairs transferred. Transfer follows shared physical substrate, not shared words.
+- 24 domain entry points
+- 7 source-linked guide leads
+- 6 Bioelectric claims with limitations attached (`packetlm/claim_feed.py`)
 
-## Measured results
+A query about Nernst returns the claim and its boundary (not a health measurement). A wording about charge separation across a boundary hit the membrane claim. Unrelated still refuses.
 
-| Stage | Store size | Mean accuracy | Perfect seeds |
-|-------|-----------|--------------|--------------|
-| 8 real project facts | 8 | 0.94 | 26/30 |
-| 50 facts + domain scope | 50 | 0.96 | 28/30 |
-| 200 facts + flat domains | 200 | 0.71 | 9/30 |
-| 200 facts + subdomains | 200 | 0.78 | 17/30 |
-| Federation claims | ~640 | 11/11 gate | — |
+Full ~640-claim corpus is in the federation repo. The running feeder is the first slice. Digestion across domains is partial: shared physical structure can transfer; shared vocabulary alone does not.
 
-**What survived independence:** bounded retrieval, reuse, relevance-weighted intake, the two-layer split.
+## Measured
 
-**What failed independence:** phi-spacing as a growth law (separated in one harness, gone under pinned hash), combined greater engines, fixed-pool novel composition.
-
-**What added nothing:** derived-packet write-back (11 packets, zero net accuracy gain), geotransform router (0.62 train, 0.40 held-out).
+- Federation index gate: 11/11
+- Deterministic accept: 20 runs, 1 answer tuple
+- Phi as a growth law: failed independence under a pinned hash
+- Two-layer split and bounded retrieval: survived
 
 ## Governance
 
-- Every keep is gated. Every run leaves a receipt.
-- No auto-promotion on vibes. Exact / Observed / Open labels on claims.
-- Human authorization for weight and promotion changes.
-- Failures are logged, not rerun away.
+Every keep is gated. Failures stay logged. No auto-promotion.
 
 ## Run
 
 ```bash
 git clone https://github.com/jacksonjp0311-gif/PacketLM
 cd PacketLM
-python -m packetlm.mind
+python -c "from packetlm.evoke import evoke; print(evoke('Nernst voltage'))"
 ```
 
-## Key docs
+## Docs
 
-- `docs/TWOLAYER_GATE.md` — two-layer engine, scaled, independent-verified
-- `docs/CROSS_FAMILY_GATE.md` — interference and disambiguation
-- `docs/REAL_INGEST.md` — real prose, threshold fix
-- `docs/ZERO_OVERLAP_GATE.md` — measured negative boundary
-- `docs/SEED_INVARIANT.md` — deterministic acceptance
-- `docs/DOMAIN_SCOPE.md` — scoped ranking at 50 facts
-- `docs/SUBDOMAIN.md` — hierarchical scopes at 200 facts
-- `docs/ATLAS_FED.md` — federation as knowledge source
-- `docs/CLAIM_FEED.md` — structured claim ingestion
-- `docs/CROSS_DOMAIN.md` — cross-domain digestion
-- `docs/EVOKE.md` — search-before-build loop
-- `docs/GEOTRANSFORM.md` — parked learned-router experiment
+- `docs/ATLAS_FED.md` — federation as source
+- `docs/CLAIM_FEED.md` — claim feed with boundaries
+- `docs/FED_GATE.md` — 11/11 question gate
+- `docs/EVOKE.md` — search-before-build
+- `docs/DETERMINISTIC.md` — seed-invariant accept
 - `docs/PHI_GATE.md` — phi as measured negative
-
-## Status
-
-The engine answers what it was taught. The open frontier is whether feeding changes digestion — whether a Bioelectric claim makes a later Signal question answerable. That test is running.
 
 Local-first. Evidence-gated. The center is the field.
