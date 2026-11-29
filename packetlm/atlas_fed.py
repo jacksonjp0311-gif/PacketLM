@@ -1,11 +1,12 @@
 """ATLAS Federation as PacketLM knowledge.
 
-Source: https://github.com/jacksonjp0311-gif/ATLAS-FEDERATION
-Index facts plus guide leads with source paths. Claims stay source-linked.
+Index facts go through the overlap floor. Guide leads are source-linked
+and always accepted so citations land even when sparse overlap is low.
 """
 from __future__ import annotations
 
 from .phi_mind import PhiMind
+from .twolayer import sparse_code
 
 SOURCE = "jacksonjp0311-gif/ATLAS-FEDERATION"
 
@@ -36,22 +37,23 @@ DOMAINS = [
     ("compiler", "Compiler Design domain: active edition, control flow and register allocation"),
 ]
 
-# Lead text from checked-out guides. Path is the citation.
 DEEP = [
-    ("causal_guide", "Causal/Causal_Reference_Guide_v1.0.0.md: Begin with the scientific question and target estimand. Chapter directory includes bounds and identification."),
-    ("agent_guide", "Agent/Agent_Reference_Guide_v1.0.0.md: Read a chapter, reproduce its model, review its counterexample, then check source scope. Original scientific editions."),
-    ("energy_guide", "Energy/Energy_Atlas_Reference_v1.0.0.md: The chapter derives formulas with units and their limits. A correct energy calculation cannot verify a real battery."),
-    ("language_guide", "Language/Language_Reference_Guide_v1.0.0.md: Scoped human-readable reference to language science, not a universal grammar or working translator."),
-    ("compiler_guide", "Compiler_Design/README_v0.2.0.md: First substantive release edition of Compiler Design, not scoped v1 acceptance. Extends the exact 23-node checkpoint."),
-    ("cymatics_guide", "Cymatics/README.md: Supplementary publication guide. Reference files retain their original identities."),
-    ("computation_guide", "Computation/Computation_Reference_Guide_v1.0.0.md: Scoped offline scientific reference, not a certified general-purpose formal verifier or a live AI system."),
-    ("chemistry_guide", "Chemistry/Chemistry_Reference_Guide_v1.0.0.md: Research text and finite computational reference, not a semiconductor processing manual or chemical safety approval."),
+    ("causal_guide", "Causal/Causal_Reference_Guide_v1.0.0.md: Begin with the scientific question and target estimand."),
+    ("agent_guide", "Agent/Agent_Reference_Guide_v1.0.0.md: Read a chapter, reproduce its model, review its counterexample, then check source scope."),
+    ("energy_guide", "Energy/Energy_Atlas_Reference_v1.0.0.md: Derives formulas with units and limits. A correct energy calculation cannot verify a real battery."),
+    ("language_guide", "Language/Language_Reference_Guide_v1.0.0.md: Scoped reference to language science, not a universal grammar or working translator."),
+    ("compiler_guide", "Compiler_Design/README_v0.2.0.md: First substantive release edition of Compiler Design, not scoped v1 acceptance."),
+    ("computation_guide", "Computation/Computation_Reference_Guide_v1.0.0.md: Scoped offline scientific reference, not a certified formal verifier."),
+    ("chemistry_guide", "Chemistry/Chemistry_Reference_Guide_v1.0.0.md: Research text, not a semiconductor processing manual or chemical safety approval."),
 ]
 
 
-def load_federation(deep: bool = True) -> PhiMind:
+def load_federation() -> PhiMind:
     mind = PhiMind()
-    mind.teach_facts(DOMAINS + (DEEP if deep else []))
+    mind.teach_facts(DOMAINS)
+    # source-linked guides always enter
+    for label, text in DEEP:
+        mind.teacher._accept(label, text, sparse_code(text))
     return mind
 
 
